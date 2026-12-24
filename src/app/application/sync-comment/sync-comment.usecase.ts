@@ -25,13 +25,16 @@ type ScrapedComment = {
   message: string;
 };
 
-function formatFacebookTimeUtc(value: string) {
-  const match = value.match(
+export function formatFacebookTimeUtc(value: string) {
+  const vietnameseMatch = value.match(
     /(?:(?:Thứ\s+(?:Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ Nhật)\s*,\s*)?(\d{1,2})\s+Tháng\s+(\d{1,2}),\s*(\d{4})\s+lúc\s+(\d{1,2}):(\d{2})/i,
   );
+  const englishMonthDayMatch = value.match(
+    /(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*,\s*)?(?:([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})|(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4}))\s+(?:lúc|at)\s+(\d{1,2}):(\d{2})/i,
+  );
   let utcDate: Date;
-  if (match) {
-    const [, day, month, year, hour, minute] = match;
+  if (vietnameseMatch) {
+    const [, day, month, year, hour, minute] = vietnameseMatch;
     utcDate = new Date(
       Date.UTC(
         Number(year),
@@ -40,6 +43,32 @@ function formatFacebookTimeUtc(value: string) {
         Number(hour) - 7,
         Number(minute),
       ),
+    );
+  } else if (englishMonthDayMatch) {
+    const englishMonths: Record<string, number> = {
+      january: 1,
+      february: 2,
+      march: 3,
+      april: 4,
+      may: 5,
+      june: 6,
+      july: 7,
+      august: 8,
+      september: 9,
+      october: 10,
+      november: 11,
+      december: 12,
+    };
+    const [, monthNameFirst, dayFirst, yearFirst, dayLast, monthNameLast, yearLast, hour, minute] =
+      englishMonthDayMatch;
+    const monthName = (monthNameFirst || monthNameLast || "").toLowerCase();
+    const month = englishMonths[monthName];
+    const day = Number(dayFirst || dayLast);
+    const year = Number(yearFirst || yearLast);
+
+    if (!month) return null;
+    utcDate = new Date(
+      Date.UTC(year, month - 1, day, Number(hour) - 7, Number(minute)),
     );
   } else {
     const relativeTime = value.match(
@@ -161,12 +190,9 @@ export class SyncCommentUseCase {
       const cookieHeader = this.getCookieHeader();
       const cookies = this.parseCookies(cookieHeader);
       browser = await puppeteer.launch({
-        headless: true,
+        headless: false,
         defaultViewport: null,
-        args: [
-          '--no-sandbox',
-          '--disable-setuid-sandbox',
-        ],
+        args: ["--start-maximized"],
       });
       const page = await browser.newPage();
       await page.browserContext().setCookie(...cookies);
@@ -187,7 +213,7 @@ export class SyncCommentUseCase {
             timeout: 60_000,
           });
           console.log(`Đã mở ${currentUrl}`);
-
+          await delay(5_000);
           await page.waitForFunction(
             () => {
               const buttons = Array.from(
@@ -195,16 +221,23 @@ export class SyncCommentUseCase {
               );
               return (
                 buttons.find((button) =>
-                  /\d+\s*bình luận/i.test(button.innerText || ""),
+                  /\d+(?:[.,]\d+)?\s*[kmb]?\s*bình luận/i.test(
+                    button.innerText || "",
+                  ),
                 ) || null
               );
             },
             { timeout: 60_000 },
           );
+          console.log("Bước 2: Đã tìm thấy nút mở bình luận");
           await page.evaluate(() => {
             const button = Array.from(
               document.querySelectorAll<HTMLElement>('[role="button"]'),
-            ).find((item) => /\d+\s*bình luận/i.test(item.innerText || ""));
+            ).find((item) =>
+              /\d+(?:[.,]\d+)?\s*[kmb]?\s*bình luận/i.test(
+                item.innerText || "",
+              ),
+            );
             if (!button) throw new Error("Không tìm thấy nút mở bình luận");
             button.click();
           });

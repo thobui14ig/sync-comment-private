@@ -4,7 +4,7 @@ import { RedisService } from "@infrastructure/common/redis/redis.service";
 import { ConfigService } from "@nestjs/config";
 import { Queue } from "bull";
 import * as puppeteer from "puppeteer";
-import { SyncCommentUseCase } from "./sync-comment.usecase";
+import { formatFacebookTimeUtc, SyncCommentUseCase } from "./sync-comment.usecase";
 
 jest.mock("node-fetch", () => ({
   __esModule: true,
@@ -18,6 +18,20 @@ jest.mock("@common/helper", () => ({
 jest.mock("puppeteer", () => ({
   launch: jest.fn(),
 }));
+
+describe("formatFacebookTimeUtc", () => {
+  it("formats English Facebook date strings", () => {
+    expect(formatFacebookTimeUtc("Thursday, 24 December, 2026 lúc 21:07")).toBe(
+      "2026-12-24 14:07:00",
+    );
+  });
+
+  it("formats US-style English Facebook date strings", () => {
+    expect(formatFacebookTimeUtc("December 24, 2026 at 21:07")).toBe(
+      "2026-12-24 14:07:00",
+    );
+  });
+});
 
 describe("SyncCommentUseCase private links", () => {
   it("launches one browser for the link, logs comments, and queues them", async () => {
