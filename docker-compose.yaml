@@ -1,0 +1,25 @@
+version: "2.1"
+
+services:
+  sync-comment-user-service-user-private:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ssync-comment-user-service-user-private:latest
+    container_name: sync-comment-user-service-user-private
+    restart: always
+    environment:
+      PORT: 7000
+      DB_TYPE: postgres
+      DB_HOST: 103.211.206.96
+      DB_PORT: 5432
+      DB_USER_NAME: thobui14ig
+      DB_PASSWORD: thobui14ig
+      DB_DATABASE: crawl
+
+      REDIS_HOST: 103.211.206.96
+      REDIS_PORT: 2002
+      REDIS_TYPE: single
+      CRONJOB_SERVICE: 103.211.206.96:5000
+    ports:
+      - "7000:7000"
