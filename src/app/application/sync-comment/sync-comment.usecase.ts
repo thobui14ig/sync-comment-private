@@ -190,7 +190,7 @@ export class SyncCommentUseCase {
       const cookieHeader = this.getCookieHeader();
       const cookies = this.parseCookies(cookieHeader);
       browser = await puppeteer.launch({
-        headless: false,
+        headless: true,
         defaultViewport: null,
         args: [
           '--no-sandbox',
